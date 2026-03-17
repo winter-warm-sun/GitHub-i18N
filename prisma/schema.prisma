@@ -1,0 +1,158 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id               String            @id @default(cuid())
+  githubId         Int               @unique
+  login            String
+  name             String?
+  email            String?
+  avatarUrl        String?
+  accessToken      String            @db.Text
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  repositories     Repository[]
+  translationTasks TranslationTask[]
+  userUsages       UserUsage[]
+  apiKeys          ApiKey[]
+
+  @@index([githubId])
+  @@index([login])
+}
+
+model ApiKey {
+  id           String   @id @default(cuid())
+  userId       String
+  provider     String   @default("openrouter")
+  encryptedKey String   @db.Text
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model UserUsage {
+  id        String   @id @default(cuid())
+  userId    String
+  date      String
+  count     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@index([userId])
+}
+
+model Repository {
+  id             String            @id @default(cuid())
+  userId         String
+  githubRepoId   Int               @unique
+  owner          String
+  name           String
+  fullName       String
+  description    String?           @db.Text
+  defaultBranch  String            @default("main")
+  isPrivate      Boolean           @default(false)
+  lastSyncedAt   DateTime?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  user            User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  config          RepoConfig?
+  translationTasks TranslationTask[]
+
+  @@index([userId])
+  @@index([fullName])
+}
+
+model RepoConfig {
+  id                String     @id @default(cuid())
+  repositoryId      String     @unique
+  baseLanguage      String     @default("zh-CN")
+  targetLanguages   Json
+  includePaths      Json?
+  excludePaths      Json?
+  aiModel           String?
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  repository        Repository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+}
+
+model TranslationTask {
+  id               String            @id @default(cuid())
+  userId           String
+  repositoryId     String
+  status           TranslationStatus @default(PENDING)
+  type             TaskType          @default(FULL)
+  targetLanguages  Json
+  totalFiles       Int               @default(0)
+  completedFiles   Int               @default(0)
+  failedFiles      Int               @default(0)
+  progress         Float             @default(0)
+  errorMessage     String?           @db.Text
+  pullRequestUrl   String?
+  pullRequestNumber Int?
+  startedAt        DateTime?
+  completedAt      DateTime?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  repository       Repository        @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  translatedFiles  TranslatedFile[]
+
+  @@index([userId])
+  @@index([repositoryId])
+  @@index([status])
+}
+
+model TranslatedFile {
+  id                String          @id @default(cuid())
+  translationTaskId String
+  sourcePath        String
+  targetPath        String
+  targetLanguage    String
+  status            FileStatus      @default(PENDING)
+  errorMessage      String?         @db.Text
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  translationTask   TranslationTask @relation(fields: [translationTaskId], references: [id], onDelete: Cascade)
+
+  @@index([translationTaskId])
+  @@index([status])
+}
+
+enum TranslationStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum TaskType {
+  FULL
+  INCREMENTAL
+}
+
+enum FileStatus {
+  PENDING
+  TRANSLATING
+  COMPLETED
+  FAILED
+  SKIPPED
+}
