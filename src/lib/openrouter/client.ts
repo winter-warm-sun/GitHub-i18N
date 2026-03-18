@@ -8,6 +8,7 @@ export const SUPPORTED_MODELS = [
   { id: "openai/gpt-4o", name: "GPT-4o", provider: "OpenAI", recommended: true },
   { id: "google/gemini-pro-1.5", name: "Gemini Pro 1.5", provider: "Google", recommended: false },
   { id: "anthropic/claude-3-haiku", name: "Claude 3 Haiku", provider: "Anthropic", recommended: false },
+  { id: "nvidia/nemotron-nano-9b-v2:free", name: "Nemotron Nano 9B (Free)", provider: "NVIDIA", recommended: false },
 ] as const;
 
 export const DEFAULT_MODEL = "anthropic/claude-3.5-sonnet";
@@ -115,6 +116,8 @@ Rules:
         if (err instanceof OpenRouterError) {
           // 401: API Key 无效，直接抛出
           if (err.statusCode === 401) throw err;
+          // 403: 模型在当前地区不可用，换下一个模型
+          if (err.statusCode === 403) break;
           // 503: 模型不可用，换下一个模型
           if (err.statusCode === 503) break;
           // 429: 限流，等待后重试

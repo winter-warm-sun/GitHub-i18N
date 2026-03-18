@@ -48,4 +48,10 @@ export const AI_MODELS: AIModel[] = [
     provider: "Anthropic",
     recommended: false,
   },
+  {
+    id: "nvidia/nemotron-nano-9b-v2:free",
+    name: "Nemotron Nano 9B (Free)",
+    provider: "NVIDIA",
+    recommended: false,
+  },
 ];
